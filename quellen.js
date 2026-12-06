@@ -86,7 +86,18 @@ const TrelloQuelle = (() => {
     async start() {
       t = TrelloPowerUp.iframe({ appKey: CONFIG.trelloAppKey, appName: CONFIG.appName });
       rest = t.getRestApi();
-      if (!(await rest.isAuthorized())) await rest.authorize({ scope: "read,write", expiration: "never" });
+      if (!(await rest.isAuthorized())) {
+        // Browser lassen das Freigabe-Fenster nur nach einem echten Klick zu → Knopf zeigen
+        await new Promise((ok, fehl) => {
+          const box = document.createElement("div");
+          box.style.cssText = "position:fixed;inset:0;z-index:999;background:#F9F0E8;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;font-family:RC,sans-serif;text-align:center;padding:24px";
+          box.innerHTML = `<p style="font-size:20px;margin:0;color:#323232">Einmalig: Erlaube „WRLL Folien“, auf deine Trello-Karten zuzugreifen.</p>` +
+            `<button style="font:700 18px RC,sans-serif;background:#EC6254;color:#fff;border:0;border-radius:8px;padding:12px 26px;cursor:pointer">Mit Trello verbinden</button>`;
+          document.body.appendChild(box);
+          box.querySelector("button").onclick = () =>
+            rest.authorize({ scope: "read,write", expiration: "never" }).then(() => { box.remove(); ok(); }, fehl);
+        });
+      }
     },
     async laden() {
       karte = await t.card("id", "name");
