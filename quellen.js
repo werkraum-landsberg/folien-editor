@@ -130,24 +130,30 @@ const TrelloQuelle = (() => {
       const anh = await (await fetch(`${API}/cards/${karte.id}/attachments?fields=id,name,date`, { headers: await kopf() })).json();
       const pj = anh.filter(a => a.name === "post.json").sort((a, b) => b.date.localeCompare(a.date))[0];
       let post = { titel: karte.name, folien: [{ typ: "pur" }] }, hinweis = "";
-      // 1. Kopie im Power-Up-Speicher der Karte (vom Editor gespeichert) – immer lesbar
-      let gespeichert = null;
-      try { const d = await t.get("card", "shared", "post"); if (d) gespeichert = { zeit: d.zeit, post: await entpacken(d.daten) }; } catch (e) {}
-      if (gespeichert && (!pj || gespeichert.zeit >= pj.date)) {
-        post = gespeichert.post;
-      } else if (pj) {
-        // 2. Anhang post.json (z. B. von der Entwurfs-Routine)
+      // Folien-Daten kommen aus drei Quellen, die neueste gewinnt:
+      // 1. Power-Up-Speicher der Karte (schreibt der Editor beim Speichern)
+      // 2. Daten-Kommentar „wrll-folien:…“ (schreiben Entwurfs-Routine und Claude; Kommentare sind immer lesbar)
+      // 3. alter Anhang post.json (lässt sich im Browser meist nicht laden → nur Notlösung)
+      const kandidaten = [];
+      try { const d = await t.get("card", "shared", "post"); if (d) kandidaten.push({ zeit: d.zeit, daten: d.daten }); } catch (e) {}
+      try {
+        const akt = await (await fetch(`${API}/cards/${karte.id}/actions?filter=commentCard&fields=data,date&limit=100`, { headers: await kopf() })).json();
+        const k = akt.find(a => /wrll-folien:[A-Za-z0-9+/=]+/.test(a.data && a.data.text || ""));
+        if (k) kandidaten.push({ zeit: k.date, daten: k.data.text.match(/wrll-folien:([A-Za-z0-9+/=]+)/)[1] });
+      } catch (e) {}
+      kandidaten.sort((a, b) => String(b.zeit).localeCompare(String(a.zeit)));
+      let geladen = false;
+      for (const k of kandidaten) { try { post = await entpacken(k.daten); geladen = true; break; } catch (e) {} }
+      if (!geladen && pj) {
         try {
           const r = await fetch(`${API}/cards/${karte.id}/attachments/${pj.id}/download/post.json`, { headers: await kopf() });
           if (!r.ok) throw new Error(r.status);
-          post = await r.json();
-        } catch (e) {
-          if (gespeichert) post = gespeichert.post;
-          else hinweis = "Die Folien-Daten (post.json) dieser Karte ließen sich nicht laden. Du startest mit einer leeren Folie – die Bilder an der Karte bleiben, bis du neu speicherst.";
-        }
-      } else {
-        hinweis = "Diese Karte hat noch keine Folien-Daten (post.json). Du startest mit einer leeren Folie.";
+          post = await r.json(); geladen = true;
+        } catch (e) {}
       }
+      if (!geladen) hinweis = pj
+        ? "Die Folien-Daten dieser Karte ließen sich nicht laden. Du startest mit einer leeren Folie – die Bilder an der Karte bleiben, bis du neu speicherst."
+        : "Diese Karte hat noch keine Folien-Daten. Du startest mit einer leeren Folie – die Bilder an der Karte bleiben, bis du neu speicherst.";
       return { titel: karte.name, post, hinweis };
     },
     // ohne Anmeldung gleich den Knopf „Mit Google anmelden“ zeigen (das Google-Fenster braucht einen eigenen Klick)
@@ -168,9 +174,11 @@ const TrelloQuelle = (() => {
       // erst alles Neue hochladen, dann das Alte löschen – so fehlt nie etwas, falls unterwegs ein Fehler kommt
       for (let i = 0; i < pngs.length; i++) await hoch(pngs[i], String(i + 1).padStart(2, "0") + ".png", i === 0);
       const sauber = JSON.parse(JSON.stringify(post, (k, v) => k.startsWith("_") ? undefined : v));
-      await hoch(new Blob([JSON.stringify(sauber, null, 1)], { type: "application/json" }), "post.json", false);
-      // Kopie im Power-Up-Speicher der Karte (max. 4096 Zeichen, daher gepackt); zu groß → nur der Anhang
-      try { await t.set("card", "shared", "post", { zeit: new Date().toISOString(), daten: await packen(sauber) }); } catch (e) {}
+      // Folien-Daten in den Power-Up-Speicher der Karte (max. 4096 Zeichen, daher gepackt);
+      // zu groß → als Daten-Kommentar, damit nichts verloren geht
+      const gepackt = await packen(sauber);
+      try { await t.set("card", "shared", "post", { zeit: new Date().toISOString(), daten: gepackt }); }
+      catch (e) { await fetch(`${API}/cards/${karte.id}/actions/comments?text=` + encodeURIComponent("🗂️ Folien-Daten für „Folien überarbeiten“ (bitte nicht löschen)\n\n`wrll-folien:" + gepackt + "`"), { method: "POST", headers: h }); }
       for (const a of alt) await fetch(`${API}/cards/${karte.id}/attachments/${a.id}`, { method: "DELETE", headers: h });
       const wer = (await t.member("fullName")).fullName || "Team";
       await fetch(`${API}/cards/${karte.id}/actions/comments?text=` +
