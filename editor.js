@@ -140,7 +140,7 @@ function zeichneGalerie() {
   $("filter").querySelectorAll("button").forEach(b => b.onclick = () => { filterOrdner = b.dataset.o; zeichneGalerie(); });
   const q = $("suche").value.trim().toLowerCase();
   const liste = galerieDaten.filter(g => (filterOrdner === "Alle" || g.ordner === filterOrdner) && (!q || g.name.toLowerCase().includes(q)));
-  $("kacheln").innerHTML = liste.map((g, i) => `<div class="kachel" data-i="${galerieDaten.indexOf(g)}"><img loading="lazy" referrerpolicy="no-referrer" src="${Q.vorschauUrl(g)}"><span>${g.ordner} · ${g.name.replace(/\.\w+$/, "")}</span></div>`).join("") ||
+  $("kacheln").innerHTML = liste.map((g, i) => `<div class="kachel" data-i="${galerieDaten.indexOf(g)}"><img loading="lazy" referrerpolicy="no-referrer" src="${Q.vorschauUrl(g)}"><span>${g.name.replace(/\.\w+$/, "").replace(/T\d\d:\d\d:\d\d\S*/, "").replace(/_/g, " ")}</span></div>`).join("") ||
     `<p class="ghinweis">Keine Fotos gefunden.</p>`;
   $("kacheln").querySelectorAll(".kachel").forEach(k => k.onclick = async () => {
     const f = post.folien[aktiv], g = galerieDaten[+k.dataset.i];
