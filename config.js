@@ -3,7 +3,7 @@
 const CONFIG = {
   appName: "WRLL Folien",
   // API-Key des Power-Ups „WRLL Folien“ aus dem Trello-Admin-Portal (Jules trägt ihn ein)
-  trelloAppKey: "",
+  trelloAppKey: "3b91458d265da065f2c646d47e10308a",
   // OAuth-Client-ID aus der Google Cloud Console (Typ „Webanwendung“, Ursprung https://werkraum-landsberg.github.io)
   googleClientId: "",
   // Fotoordner unter „02_Fotos/Videos Rohmaterial“ (Galerie zeigt alle auf einer Seite)
