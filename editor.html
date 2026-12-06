@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Folien überarbeiten – WRLL</title>
+<link rel="stylesheet" href="folien.css">
+<style>
+/* ---------- Editor-Oberfläche (nur CI-Farben) ---------- */
+:root{--rot:#EC6254;--ton:#F9F0E8;--grau:#323232}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body.editor{font-family:RC,'Roboto Condensed',sans-serif;background:#fff;color:var(--grau);font-weight:400}
+.fenster{position:absolute;inset:0;background:#fff;border-radius:12px;display:grid;
+  grid-template-rows:auto 1fr auto;overflow:hidden}
+header.kopf{display:flex;align-items:center;gap:14px;padding:14px 22px;border-bottom:1px solid #eee}
+header.kopf h1{font-size:20px;font-weight:700;margin:0;text-transform:uppercase;letter-spacing:.04em}
+header.kopf .karte{font-size:15px;color:var(--grau);opacity:.8}
+header.kopf .zu{margin-left:auto;font-size:22px;background:none;border:0;cursor:pointer;color:var(--grau)}
+.mitte-bereich{display:grid;grid-template-columns:190px 1fr 340px;min-height:0}
+/* Folienleiste */
+.leiste{background:var(--ton);overflow-y:auto;overflow-x:hidden;padding:14px 12px;display:flex;flex-direction:column;gap:10px}
+.mini{position:relative;width:162px;height:203px;border-radius:6px;overflow:hidden;cursor:pointer;outline:3px solid transparent;
+  flex:none;background:#fff}
+.mini.aktiv{outline-color:var(--rot)}
+.mini .nr{position:absolute;left:6px;top:6px;background:#000;color:#fff;font-size:12px;font-weight:700;border-radius:10px;
+  padding:1px 7px;z-index:2}
+.mini .skala{transform:scale(.15);transform-origin:0 0;pointer-events:none}
+.neu{border:2px dashed var(--grau);background:none;border-radius:6px;padding:12px;font:inherit;font-weight:700;cursor:pointer;
+  color:var(--grau);text-transform:uppercase;letter-spacing:.05em;font-size:13px}
+/* Bühne */
+.buehne{display:flex;flex-direction:column;align-items:center;justify-content:center;background:#f3f3f3;min-height:0;padding:16px;gap:10px}
+.gross{position:relative;box-shadow:0 6px 30px rgba(0,0,0,.18);border-radius:4px;overflow:hidden}
+.gross .skala{transform-origin:0 0}
+.gross.ziehen .foto{cursor:grab}
+.buehne .tipp{font-size:14px;opacity:.75}
+/* Seitenleiste */
+.seitenleiste{border-left:1px solid #eee;overflow-y:auto;padding:18px 20px 30px}
+.seitenleiste h2{font-size:13px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;margin:22px 0 8px}
+.seitenleiste h2:first-child{margin-top:0}
+.layouts{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.layouts button{border:2px solid #ddd;background:#fff;border-radius:6px;padding:4px 2px 6px;cursor:pointer;font:inherit;font-size:11px;
+  line-height:1.15;color:var(--grau)}
+.layouts button.aktiv{border-color:var(--rot)}
+.layouts .ic{display:block;height:38px;margin:0 auto 4px;width:30px;border-radius:3px;background:var(--ton);position:relative;overflow:hidden}
+label.feld{display:block;font-size:14px;margin:10px 0 4px;font-weight:700}
+.seitenleiste input[type=text],.seitenleiste textarea{width:100%;font:inherit;font-size:15px;padding:8px 10px;border:1px solid #ccc;
+  border-radius:6px;font-weight:300;color:#000}
+.seitenleiste textarea{min-height:70px;resize:vertical}
+.fotowahl{display:flex;gap:10px;align-items:center}
+.fotowahl img{width:64px;height:80px;object-fit:cover;border-radius:4px}
+.knopf{font:inherit;font-weight:700;font-size:14px;border-radius:6px;padding:8px 14px;cursor:pointer;border:2px solid var(--grau);
+  background:#fff;color:var(--grau)}
+.knopf.rot{background:var(--rot);border-color:var(--rot);color:#fff}
+.knopf.klein{padding:4px 9px;font-size:13px}
+.regler{display:grid;grid-template-columns:90px 1fr 42px;align-items:center;gap:8px;font-size:14px;margin:8px 0}
+.regler input{accent-color:var(--rot)}
+.folienknoepfe{display:flex;flex-wrap:wrap;gap:6px}
+.chk{font-size:14px;display:flex;gap:6px;align-items:center;margin-top:8px}
+footer.fuss-leiste{display:flex;gap:12px;align-items:center;padding:12px 22px;border-top:1px solid #eee}
+footer.fuss-leiste .info{font-size:14px;opacity:.8;margin-right:auto}
+/* Galerie */
+.galerie-hg{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;z-index:50}
+.galerie-hg.offen{display:block}
+.galerie{position:absolute;inset:60px 70px;background:#fff;border-radius:12px;display:grid;grid-template-rows:auto auto 1fr;overflow:hidden}
+.galerie .gkopf{display:flex;align-items:center;padding:14px 20px;gap:14px;border-bottom:1px solid #eee}
+.galerie .gkopf h3{margin:0;font-size:18px;text-transform:uppercase;letter-spacing:.05em}
+.galerie .gkopf input{margin-left:auto;width:280px;font:inherit;padding:8px 12px;border:1px solid #ccc;border-radius:20px}
+.filter{display:flex;flex-wrap:wrap;gap:8px;padding:12px 20px}
+.filter button{font:inherit;font-size:14px;border-radius:16px;padding:5px 12px;border:1px solid #ccc;background:#fff;cursor:pointer;color:var(--grau)}
+.filter button.aktiv{background:var(--grau);color:#fff;border-color:var(--grau)}
+.kacheln{overflow-y:auto;padding:4px 20px 20px;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;align-content:start}
+.kachel{cursor:pointer;border-radius:6px;overflow:hidden;position:relative;background:var(--ton)}
+.kachel img{width:100%;aspect-ratio:4/5;object-fit:cover;display:block}
+.kachel span{position:absolute;left:0;right:0;bottom:0;font-size:11px;color:#fff;background:linear-gradient(transparent,rgba(0,0,0,.6));
+  padding:14px 6px 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kachel:hover{outline:3px solid var(--rot)}
+.ghinweis{grid-column:1/-1;font-size:13px;opacity:.75;margin-top:6px}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--grau);color:#fff;padding:12px 18px;border-radius:8px;
+  font-size:15px;max-width:560px;display:none;z-index:60;line-height:1.4}
+.demo-band{position:fixed;left:50%;top:0;transform:translateX(-50%);background:var(--rot);color:#fff;font-size:12px;
+  padding:2px 10px;border-radius:0 0 6px 6px;letter-spacing:.08em;z-index:5}
+.anmelden{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:30px;font-size:15px}
+.laden{position:fixed;inset:0;background:rgba(255,255,255,.85);display:none;place-items:center;z-index:70;font-size:18px;font-weight:700}
+.laden.an{display:grid}
+</style>
+</head>
+<body class="editor">
+<div id="wrDefs"></div>
+<div class="fenster">
+  <header class="kopf">
+    <h1>Folien überarbeiten</h1>
+    <span class="karte" id="kartentitel"></span>
+    <button class="zu" id="zu" title="Schließen">✕</button>
+  </header>
+  <div class="mitte-bereich">
+    <div class="leiste" id="leiste"></div>
+    <div class="buehne">
+      <div class="gross" id="gross"><div class="skala" id="grossSkala"></div></div>
+      <div class="tipp" id="tipp"></div>
+    </div>
+    <div class="seitenleiste" id="seite"></div>
+  </div>
+  <footer class="fuss-leiste">
+    <span class="info" id="info"></span>
+    <button class="knopf" id="verwerfen">Änderungen verwerfen</button>
+    <button class="knopf rot" id="bauen">Folien neu bauen und an Karte hängen</button>
+  </footer>
+</div>
+<div class="galerie-hg" id="galerieHg">
+  <div class="galerie">
+    <div class="gkopf"><h3>Foto wählen</h3><input id="suche" placeholder="Suchen, z. B. drehen, glasur, Tereza …"><button class="knopf klein" id="galZu">Schließen</button></div>
+    <div class="filter" id="filter"></div>
+    <div class="kacheln" id="kacheln"></div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+<div class="laden" id="laden"></div>
+<script src="https://p.trellocdn.com/power-up.min.js"></script>
+<script src="https://accounts.google.com/gsi/client" async></script>
+<script src="config.js"></script>
+<script src="folien-daten.js"></script>
+<script src="folien.js"></script>
+<script src="quellen.js"></script>
+<script src="editor.js"></script>
+</body>
+</html>

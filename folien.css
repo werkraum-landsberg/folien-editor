@@ -1,0 +1,40 @@
+/* ERZEUGT von build_app.py aus wrll_sonderpost.py – nicht von Hand ändern */
+@font-face{font-family:RC;src:url('fonts/RobotoCondensed-Bold.ttf');font-weight:700}
+@font-face{font-family:RC;src:url('fonts/RobotoCondensed-Regular.ttf');font-weight:400}
+@font-face{font-family:RC;src:url('fonts/RobotoCondensed-Light.ttf');font-weight:300}
+@font-face{font-family:Hand;src:url('fonts/Mansalva-Regular.ttf')}
+
+:root{--maske-1: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='40.9 85.0 176.6 154.0'%3E%3Cg fill='%23000'%3E%3Cpath d='M135.8 235.8C112.0 234.3 78.1 230.2 58.7 216.4C49.1 209.5 42.9 199.8 43.6 187.7L50.3 143.0C51.4 135.9 52.7 129.1 54.6 122.2C57.8 109.8 63.6 99.8 76.2 96.0C81.2 94.5 86.1 93.8 91.4 93.7C102.3 93.6 112.9 93.0 123.8 91.7L153.9 88.3C162.5 87.3 171 87.0 179.7 87.5C197.8 88.4 211.0 96.2 211.6 115.4L212.4 142.3C213.1 166.3 215.6 204.3 202.5 224.3C197.6 231.9 189.5 236.6 180.3 236.8C165.4 237.1 150.8 236.7 135.8 235.8'/%3E%3C/g%3E%3C/svg%3E"); --maske-2: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='238.9 100.4 169.7 134.0'%3E%3Cg fill='%23000'%3E%3Cpath d='M360.8 102.4C352.8 102.4 343.8 105.2 333.0 111.1C303.3 127.2 278.2 117.4 263.5 127.9C250.8 137.0 248.9 154.8 248.9 154.8C248.9 154.8 240.9 183.1 269.6 209.1C286.0 224.0 308.7 232.4 329.5 232.4L329.7 232.4C345.3 232.4 359.8 227.7 370.0 217.6C387.6 199.9 406.6 172.6 406.6 149.3L406.6 149.2C406.6 141.2 404.3 133.7 399.1 127.2C385.9 111.0 374.8 102.4 360.8 102.4L360.8 102.4'/%3E%3C/g%3E%3C/svg%3E");}
+.folie *{margin:0;padding:0;box-sizing:border-box}
+
+.folie{width:1080px;height:1350px;overflow:hidden;font-family:RC,'Roboto Condensed',sans-serif;background:#F9F0E8;color:#323232;position:relative}
+.seite{position:absolute;inset:0;display:flex;flex-direction:column;padding:96px 80px 120px}
+.foto{display:block;width:100%;object-fit:cover;border-radius:28px;min-height:0}
+.form{position:absolute;left:-70px;top:1040px;width:440px;background:#EC6254;-webkit-mask:var(--maske-1) center/100% 100% no-repeat;aspect-ratio:177/154}
+.label{font-size:28px;font-weight:700;letter-spacing:.2em;text-transform:uppercase}
+h1{position:relative;isolation:isolate;font-size:96px;line-height:1;font-weight:700;text-transform:uppercase;color:#000;margin-top:22px}
+h1.punkt::before{content:"";position:absolute;z-index:-1;left:-20px;top:2px;width:76px;height:76px;border-radius:50%;background:#EC6254}
+.text{font-size:34px;line-height:1.35;font-weight:300;margin-top:28px;max-width:900px}
+.text2{font-size:40px;line-height:1.35;font-weight:400;margin-top:28px}
+.klein{font-size:32px;line-height:1.4;font-weight:400}
+.hand{font-family:Hand,'Mansalva',cursive;color:#EC6254;transform:rotate(-3deg);font-size:43px;margin-top:6px;margin-left:390px}
+.marke{position:absolute;left:922px;top:1252px;width:62px}
+.marke.gross{left:880px;top:1180px;width:90px}
+.rot{background:#EC6254} .rot h1,.rot .text,.rot .text2,.rot .label,.rot .klein{color:#fff}
+.mitte{justify-content:center}
+.zentriert{text-align:center;align-items:center}
+.stempel{position:absolute;width:250px;height:250px;border-radius:50%;background:#F9F0E8;display:grid;place-items:center;left:750px;top:700px}
+.stempel svg{position:absolute;inset:8px;width:234px;height:234px}
+.stempel b{width:130px;height:130px;border-radius:50%;background:#EC6254;display:grid;place-items:center}
+.schritte{list-style:none;margin-top:60px}
+.schritte li{display:grid;grid-template-columns:110px 1fr;padding:40px 0;border-top:2px solid #323232}
+.schritte li:last-child{border-bottom:2px solid #323232}
+.schritte b{font-size:44px;font-weight:700;color:#EC6254}
+.schritte strong{display:block;font-size:44px;font-weight:700;color:#000;text-transform:uppercase;line-height:1.1}
+.schritte p{font-size:32px;font-weight:300;line-height:1.35;margin-top:6px}
+.aufruf .fuss,.aufruf .schritte strong,.aufruf .schritte p,.aufruf .schritte b{color:#fff}
+.aufruf .schritte li{border-color:rgba(255,255,255,.6)}
+.fuss{margin-top:auto;font-size:30px;line-height:1.4;font-weight:400;max-width:760px}
+.folie{position:relative}
+.folie .rahmen{display:flex;overflow:hidden;border-radius:28px;min-height:0}
+.folie .rahmen .foto{width:100%;height:100%;border-radius:0}

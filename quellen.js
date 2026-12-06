@@ -1,0 +1,130 @@
+/* Datenquellen des Editors.
+   Demo  = lokaler Test ohne Trello/Drive (Fotos aus demo/, Speichern bietet Download an).
+   Trello = echte Karte: Folien-Daten liegen als Anhang „post.json“ an der Karte, Fotos kommen aus Drive.
+   Tokens bleiben nur im Speicher des Browsers bzw. bei Trello, nie in Dateien. */
+
+const Demo = {
+  name: "demo",
+  async laden() {
+    const r = await fetch("demo/post.json");
+    // online liegt kein Demo-Ordner (keine Fotos öffentlich) → Hinweis statt Fehler
+    if (!r.ok) throw new Error("Diese Seite öffnet sich über den Button „Folien überarbeiten“ auf einer Trello-Karte.");
+    const post = await r.json();
+    return { titel: post.titel, post };
+  },
+  async galerie() { return await (await fetch("demo/galerie.json")).json(); },
+  async fotoUrl(f) { return f.foto; },
+  vorschauUrl: g => g.id,
+  waehle(f, g) { f.foto = g.id; delete f.drive_id; },
+  async speichern(post, pngs) {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(pngs[0]); a.download = "01.png"; a.click();
+    return "Demo: Folie 1 als Bild heruntergeladen. In Trello werden alle Folien an die Karte gehängt.";
+  }
+};
+
+/* ---------- Google Drive (Galerie und Fotos) ---------- */
+const Drive = (() => {
+  let token = null, ablauf = 0, client = null;
+  const cache = new Map();
+  function anmelden() {
+    return new Promise((ok, fehl) => {
+      if (token && Date.now() < ablauf) return ok(token);
+      if (!CONFIG.googleClientId) return fehl(new Error("Google-Client-ID fehlt in config.js"));
+      client = client || google.accounts.oauth2.initTokenClient({
+        client_id: CONFIG.googleClientId,
+        scope: "https://www.googleapis.com/auth/drive.readonly",
+        callback: () => {}
+      });
+      client.callback = r => {
+        if (r.error) return fehl(new Error(r.error));
+        token = r.access_token; ablauf = Date.now() + (r.expires_in - 60) * 1000; ok(token);
+      };
+      client.requestAccessToken({ prompt: token ? "" : "consent" });
+    });
+  }
+  async function api(pfad) {
+    const r = await fetch("https://www.googleapis.com/drive/v3/" + pfad, { headers: { Authorization: "Bearer " + await anmelden() } });
+    if (!r.ok) throw new Error("Drive " + r.status);
+    return r;
+  }
+  async function liste() {
+    const alle = [];
+    for (const [ordner, id] of Object.entries(CONFIG.ordner)) {
+      let seite = "";
+      do {
+        const q = encodeURIComponent(`'${id}' in parents and mimeType contains 'image/' and trashed = false`);
+        const d = await (await api(`files?q=${q}&fields=nextPageToken,files(id,name,thumbnailLink)&pageSize=1000${seite ? "&pageToken=" + seite : ""}`)).json();
+        for (const f of d.files) {
+          // Kinderfotos nur als unkenntlich gemachte Fassung (_anonym)
+          const kind = CONFIG.kinderMuster.test(f.name) || ordner === "Kinderkurse" || ordner === "Kindergeburtstage";
+          if (kind && !CONFIG.anonymMuster.test(f.name)) continue;
+          alle.push({ id: f.id, name: f.name, ordner, thumb: f.thumbnailLink ? f.thumbnailLink.replace(/=s\d+$/, "=s400") : "" });
+        }
+        seite = d.nextPageToken;
+      } while (seite);
+    }
+    return alle.sort((a, b) => b.name.localeCompare(a.name));
+  }
+  async function bild(id) {
+    if (!cache.has(id)) cache.set(id, (async () => URL.createObjectURL(await (await api(`files/${id}?alt=media`)).blob()))());
+    return cache.get(id);
+  }
+  return { anmelden, liste, bild, angemeldet: () => !!token && Date.now() < ablauf };
+})();
+
+/* ---------- Trello ---------- */
+const TrelloQuelle = (() => {
+  let t, karte, rest;
+  const API = "https://api.trello.com/1";
+  async function kopf() {
+    const tok = await rest.getToken();
+    return { Authorization: `OAuth oauth_consumer_key="${CONFIG.trelloAppKey}", oauth_token="${tok}"` };
+  }
+  return {
+    name: "trello",
+    async start() {
+      t = TrelloPowerUp.iframe({ appKey: CONFIG.trelloAppKey, appName: CONFIG.appName });
+      rest = t.getRestApi();
+      if (!(await rest.isAuthorized())) await rest.authorize({ scope: "read,write", expiration: "never" });
+    },
+    async laden() {
+      karte = await t.card("id", "name");
+      const anh = await (await fetch(`${API}/cards/${karte.id}/attachments?fields=id,name,date`, { headers: await kopf() })).json();
+      const pj = anh.filter(a => a.name === "post.json").sort((a, b) => b.date.localeCompare(a.date))[0];
+      let post = { titel: karte.name, folien: [{ typ: "pur" }] }, hinweis = "";
+      if (pj) {
+        post = await (await fetch(`${API}/cards/${karte.id}/attachments/${pj.id}/download/post.json`, { headers: await kopf() })).json();
+      } else {
+        hinweis = "Diese Karte hat noch keine Folien-Daten (post.json). Du startest mit einer leeren Folie.";
+      }
+      return { titel: karte.name, post, hinweis };
+    },
+    galerie: () => Drive.liste(),
+    async fotoUrl(f) { return f.drive_id && Drive.angemeldet() ? await Drive.bild(f.drive_id) : ""; },  // ohne Anmeldung: leer, kein Popup ohne Klick
+    vorschauUrl: g => g.thumb,
+    waehle(f, g) { f.drive_id = g.id; f.foto = g.name; },
+    async speichern(post, pngs) {
+      const h = await kopf();
+      const alt = (await (await fetch(`${API}/cards/${karte.id}/attachments?fields=id,name`, { headers: h })).json())
+        .filter(a => /^\d\d\.(png|jpe?g)$/i.test(a.name) || a.name === "post.json");
+      const hoch = async (blob, name, cover) => {
+        const fd = new FormData();
+        fd.append("file", blob, name); fd.append("name", name); fd.append("setCover", cover ? "true" : "false");
+        const r = await fetch(`${API}/cards/${karte.id}/attachments`, { method: "POST", headers: h, body: fd });
+        if (!r.ok) throw new Error(`Hochladen von ${name} fehlgeschlagen (${r.status})`);
+      };
+      // erst alles Neue hochladen, dann das Alte löschen – so fehlt nie etwas, falls unterwegs ein Fehler kommt
+      for (let i = 0; i < pngs.length; i++) await hoch(pngs[i], String(i + 1).padStart(2, "0") + ".png", i === 0);
+      const sauber = JSON.parse(JSON.stringify(post, (k, v) => k.startsWith("_") ? undefined : v));
+      await hoch(new Blob([JSON.stringify(sauber, null, 1)], { type: "application/json" }), "post.json", false);
+      for (const a of alt) await fetch(`${API}/cards/${karte.id}/attachments/${a.id}`, { method: "DELETE", headers: h });
+      const wer = (await t.member("fullName")).fullName || "Team";
+      await fetch(`${API}/cards/${karte.id}/actions/comments?text=` +
+        encodeURIComponent(`✏️ Folien im Editor überarbeitet (${wer}, ${new Date().toLocaleString("de-DE")}): ${pngs.length} Folien neu angehängt. Bitte vor dem Posten noch einmal prüfen.`),
+        { method: "POST", headers: h });
+      return `${pngs.length} Folien sind neu an der Karte. Die Freigabe-Haken sind unverändert.`;
+    },
+    schliessen: () => t.closeModal()
+  };
+})();

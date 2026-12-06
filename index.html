@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><title>WRLL Folien – Power-Up</title>
+<script src="https://p.trellocdn.com/power-up.min.js"></script>
+<script src="config.js"></script></head>
+<body>
+<script>
+/* Verbindungsseite: Trello lädt sie unsichtbar und fragt, welche Knöpfe die Karte bekommt. */
+const ICON = new URL("icon.svg", location.href).href;
+TrelloPowerUp.initialize({
+  "card-buttons": t => [{
+    icon: ICON, text: "Folien überarbeiten",
+    callback: t => t.modal({ url: "./editor.html", fullscreen: true, title: "Folien überarbeiten" })
+  }]
+}, { appKey: CONFIG.trelloAppKey, appName: CONFIG.appName });
+</script>
+</body></html>
