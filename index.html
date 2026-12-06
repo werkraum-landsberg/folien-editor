@@ -9,7 +9,7 @@ const ICON = new URL("icon.svg", location.href).href;
 TrelloPowerUp.initialize({
   "card-buttons": t => [{
     icon: ICON, text: "Folien überarbeiten",
-    callback: t => t.modal({ url: "./editor.html", fullscreen: true, title: "Folien überarbeiten" })
+    callback: t => t.modal({ url: "./editor.html?v=" + Date.now(), fullscreen: true, title: "Folien überarbeiten" })
   }]
 }, { appKey: CONFIG.trelloAppKey, appName: CONFIG.appName });
 </script>

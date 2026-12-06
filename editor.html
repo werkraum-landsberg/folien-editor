@@ -117,10 +117,15 @@ footer.fuss-leiste .info{font-size:14px;opacity:.8;margin-right:auto}
 <div class="laden" id="laden"></div>
 <script src="https://p.trellocdn.com/power-up.min.js"></script>
 <script src="https://accounts.google.com/gsi/client" async></script>
-<script src="config.js"></script>
-<script src="folien-daten.js"></script>
-<script src="folien.js"></script>
-<script src="quellen.js"></script>
-<script src="editor.js"></script>
+<script>
+// eigene Skripte immer frisch laden (GitHub Pages speichert sonst 10 Minuten zwischen)
+(function lade(liste) {
+  if (!liste.length) return;
+  const s = document.createElement("script");
+  s.src = liste[0] + "?v=" + Date.now();
+  s.onload = () => lade(liste.slice(1));
+  document.body.appendChild(s);
+})(["config.js", "folien-daten.js", "folien.js", "quellen.js", "editor.js"]);
+</script>
 </body>
 </html>
