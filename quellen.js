@@ -25,7 +25,13 @@ const Demo = {
 
 /* ---------- Google Drive (Galerie und Fotos) ---------- */
 const Drive = (() => {
+  // Google-Zugang (nur lesen, gilt ca. 1 Stunde) im Browser merken, damit nicht jede Karte eine neue Anmeldung braucht.
+  // Liegt nur im Browser-Speicher dieser Seite, nie in Dateien; nach Ablauf ist er wertlos.
+  const SPEICHER = "wrll_google_zugang";
   let token = null, ablauf = 0, client = null, fehlerAktuell = () => {};
+  try { const g = JSON.parse(localStorage.getItem(SPEICHER) || "null"); if (g && g.ablauf > Date.now()) { token = g.token; ablauf = g.ablauf; } } catch (e) {}
+  const merken = () => { try { localStorage.setItem(SPEICHER, JSON.stringify({ token, ablauf })); localStorage.setItem("wrll_google_ok", "1"); } catch (e) {} };
+  const vergessen = () => { token = null; ablauf = 0; try { localStorage.removeItem(SPEICHER); } catch (e) {} };
   const cache = new Map();
   function anmelden() {
     return new Promise((ok, fehl) => {
@@ -42,13 +48,16 @@ const Drive = (() => {
       });
       client.callback = r => {
         if (r.error) return fehl(new Error(r.error));
-        token = r.access_token; ablauf = Date.now() + (r.expires_in - 60) * 1000; ok(token);
+        token = r.access_token; ablauf = Date.now() + (r.expires_in - 60) * 1000; merken(); ok(token);
       };
-      client.requestAccessToken({ prompt: token ? "" : "consent" });
+      // schon einmal zugestimmt → kein Zustimmungs-Bildschirm mehr, das Fenster geht meist sofort wieder zu
+      let ok_vorher = false; try { ok_vorher = !!localStorage.getItem("wrll_google_ok"); } catch (e) {}
+      client.requestAccessToken({ prompt: ok_vorher ? "" : "consent" });
     });
   }
   async function api(pfad) {
     const r = await fetch("https://www.googleapis.com/drive/v3/" + pfad, { headers: { Authorization: "Bearer " + await anmelden() } });
+    if (r.status === 401) { vergessen(); throw new Error("Google-Anmeldung abgelaufen – bitte neu anmelden."); }
     if (!r.ok) throw new Error("Drive " + r.status);
     return r;
   }
@@ -137,9 +146,9 @@ const TrelloQuelle = (() => {
       for (const a of alt) await fetch(`${API}/cards/${karte.id}/attachments/${a.id}`, { method: "DELETE", headers: h });
       const wer = (await t.member("fullName")).fullName || "Team";
       await fetch(`${API}/cards/${karte.id}/actions/comments?text=` +
-        encodeURIComponent(`✏️ Folien im Editor überarbeitet (${wer}, ${new Date().toLocaleString("de-DE")}): ${pngs.length} Folien neu angehängt. Bitte vor dem Posten noch einmal prüfen.`),
+        encodeURIComponent(`✏️ Folien im Editor überarbeitet (${wer}, ${new Date().toLocaleString("de-DE")}): ${pngs.length} ${pngs.length === 1 ? "Folie" : "Folien"} neu angehängt. Bitte vor dem Posten noch einmal prüfen.`),
         { method: "POST", headers: h });
-      return `${pngs.length} Folien sind neu an der Karte. Die Freigabe-Haken sind unverändert.`;
+      return `${pngs.length} ${pngs.length === 1 ? "Folie ist" : "Folien sind"} neu an der Karte. Die Freigabe-Haken sind unverändert.`;
     },
     schliessen: () => t.closeModal()
   };
