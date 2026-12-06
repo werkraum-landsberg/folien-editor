@@ -25,16 +25,20 @@ const Demo = {
 
 /* ---------- Google Drive (Galerie und Fotos) ---------- */
 const Drive = (() => {
-  let token = null, ablauf = 0, client = null;
+  let token = null, ablauf = 0, client = null, fehlerAktuell = () => {};
   const cache = new Map();
   function anmelden() {
     return new Promise((ok, fehl) => {
       if (token && Date.now() < ablauf) return ok(token);
       if (!CONFIG.googleClientId) return fehl(new Error("Google-Client-ID fehlt in config.js"));
+      if (!window.google || !google.accounts) return fehl(new Error("Google-Anmeldung lädt noch – bitte gleich noch einmal klicken."));
+      // Fenster blockiert oder geschlossen → Fehler statt endlosem „wird geladen“
+      fehlerAktuell = e => fehl(new Error(e && e.type === "popup_failed_to_open" ? "Das Google-Fenster wurde blockiert." : "Google-Anmeldung abgebrochen."));
       client = client || google.accounts.oauth2.initTokenClient({
         client_id: CONFIG.googleClientId,
         scope: "https://www.googleapis.com/auth/drive.readonly",
-        callback: () => {}
+        callback: () => {},
+        error_callback: e => fehlerAktuell(e)
       });
       client.callback = r => {
         if (r.error) return fehl(new Error(r.error));
@@ -111,7 +115,8 @@ const TrelloQuelle = (() => {
       }
       return { titel: karte.name, post, hinweis };
     },
-    galerie: () => Drive.liste(),
+    // ohne Anmeldung gleich den Knopf „Mit Google anmelden“ zeigen (das Google-Fenster braucht einen eigenen Klick)
+    galerie: () => Drive.angemeldet() ? Drive.liste() : Promise.reject(new Error("")),
     async fotoUrl(f) { return f.drive_id && Drive.angemeldet() ? await Drive.bild(f.drive_id) : ""; },  // ohne Anmeldung: leer, kein Popup ohne Klick
     vorschauUrl: g => g.thumb,
     waehle(f, g) { f.drive_id = g.id; f.foto = g.name; },
