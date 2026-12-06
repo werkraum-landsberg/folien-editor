@@ -95,7 +95,7 @@ const TrelloQuelle = (() => {
             `<button style="font:700 18px RC,sans-serif;background:#EC6254;color:#fff;border:0;border-radius:8px;padding:12px 26px;cursor:pointer">Mit Trello verbinden</button>`;
           document.body.appendChild(box);
           box.querySelector("button").onclick = () =>
-            rest.authorize({ scope: "read,write", expiration: "never" }).then(() => { box.remove(); ok(); }, fehl);
+            rest.authorize({ scope: "read,write", expiration: "never", returnUrl: new URL("auth.html", location.href).href }).then(() => { box.remove(); ok(); }, fehl);
         });
       }
     },

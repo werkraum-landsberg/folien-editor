@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><title>WRLL Folien – verbunden</title></head>
+<body style="font-family:sans-serif;background:#F9F0E8;color:#323232;display:grid;place-items:center;height:100vh;margin:0">
+<p>Verbunden – dieses Fenster schließt sich gleich.</p>
+<script>
+/* Rückkehrseite der Trello-Freigabe: gibt das Token an den Editor zurück (nur an dieselbe Adresse) und schließt sich. */
+const m = location.hash.match(/token=([^&]*)/);
+if (m && window.opener) { try { window.opener.postMessage(m[1], location.origin); } catch (e) {} }
+history.replaceState(null, "", location.pathname);  // Token nicht in der Adresszeile stehen lassen
+setTimeout(() => window.close(), 600);
+</script>
+</body></html>
