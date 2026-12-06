@@ -86,6 +86,19 @@ const Drive = (() => {
   return { anmelden, liste, bild, angemeldet: () => !!token && Date.now() < ablauf };
 })();
 
+/* ---------- Packen für den Power-Up-Speicher (gzip + Base64) ---------- */
+async function packen(obj) {
+  const strom = new Blob([JSON.stringify(obj)]).stream().pipeThrough(new CompressionStream("gzip"));
+  const bytes = new Uint8Array(await new Response(strom).arrayBuffer());
+  let bin = ""; for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin);
+}
+async function entpacken(text) {
+  const bytes = Uint8Array.from(atob(text), c => c.charCodeAt(0));
+  const strom = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
+  return JSON.parse(await new Response(strom).text());
+}
+
 /* ---------- Trello ---------- */
 const TrelloQuelle = (() => {
   let t, karte, rest;
@@ -117,8 +130,21 @@ const TrelloQuelle = (() => {
       const anh = await (await fetch(`${API}/cards/${karte.id}/attachments?fields=id,name,date`, { headers: await kopf() })).json();
       const pj = anh.filter(a => a.name === "post.json").sort((a, b) => b.date.localeCompare(a.date))[0];
       let post = { titel: karte.name, folien: [{ typ: "pur" }] }, hinweis = "";
-      if (pj) {
-        post = await (await fetch(`${API}/cards/${karte.id}/attachments/${pj.id}/download/post.json`, { headers: await kopf() })).json();
+      // 1. Kopie im Power-Up-Speicher der Karte (vom Editor gespeichert) – immer lesbar
+      let gespeichert = null;
+      try { const d = await t.get("card", "shared", "post"); if (d) gespeichert = { zeit: d.zeit, post: await entpacken(d.daten) }; } catch (e) {}
+      if (gespeichert && (!pj || gespeichert.zeit >= pj.date)) {
+        post = gespeichert.post;
+      } else if (pj) {
+        // 2. Anhang post.json (z. B. von der Entwurfs-Routine)
+        try {
+          const r = await fetch(`${API}/cards/${karte.id}/attachments/${pj.id}/download/post.json`, { headers: await kopf() });
+          if (!r.ok) throw new Error(r.status);
+          post = await r.json();
+        } catch (e) {
+          if (gespeichert) post = gespeichert.post;
+          else hinweis = "Die Folien-Daten (post.json) dieser Karte ließen sich nicht laden. Du startest mit einer leeren Folie – die Bilder an der Karte bleiben, bis du neu speicherst.";
+        }
       } else {
         hinweis = "Diese Karte hat noch keine Folien-Daten (post.json). Du startest mit einer leeren Folie.";
       }
@@ -143,6 +169,8 @@ const TrelloQuelle = (() => {
       for (let i = 0; i < pngs.length; i++) await hoch(pngs[i], String(i + 1).padStart(2, "0") + ".png", i === 0);
       const sauber = JSON.parse(JSON.stringify(post, (k, v) => k.startsWith("_") ? undefined : v));
       await hoch(new Blob([JSON.stringify(sauber, null, 1)], { type: "application/json" }), "post.json", false);
+      // Kopie im Power-Up-Speicher der Karte (max. 4096 Zeichen, daher gepackt); zu groß → nur der Anhang
+      try { await t.set("card", "shared", "post", { zeit: new Date().toISOString(), daten: await packen(sauber) }); } catch (e) {}
       for (const a of alt) await fetch(`${API}/cards/${karte.id}/attachments/${a.id}`, { method: "DELETE", headers: h });
       const wer = (await t.member("fullName")).fullName || "Team";
       await fetch(`${API}/cards/${karte.id}/actions/comments?text=` +
