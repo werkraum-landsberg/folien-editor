@@ -38,3 +38,29 @@ h1.punkt::before{content:"";position:absolute;z-index:-1;left:-20px;top:2px;widt
 .folie{position:relative}
 .folie .rahmen{display:flex;overflow:hidden;border-radius:28px;min-height:0}
 .folie .rahmen .foto{width:100%;height:100%;border-radius:0}
+/* Wochenübersicht (aus wrll_wochenuebersicht.py) */
+.wo,.wo *{margin:0;padding:0;box-sizing:border-box}
+.wo{width:1080px;height:1350px;overflow:hidden;position:relative;font-family:RC,'Roboto Condensed',sans-serif;background:#F9F0E8;color:#323232}
+.wo .oben{position:absolute;left:0;top:0;width:1080px;height:830px;overflow:hidden}
+.wo .oben img.foto{width:100%;height:100%;object-fit:cover;display:block}
+.wo .bogen{position:absolute;left:-660px;top:722px;width:2400px;height:1400px;border-radius:50%;background:#F9F0E8}
+.wo .label{font-size:26px;font-weight:700;letter-spacing:.02em;text-transform:uppercase;color:#000}
+.wo h2{position:relative;isolation:isolate;font-size:104px;line-height:.98;font-weight:700;text-transform:uppercase;color:#000}
+.wo h2.punkt::before{content:"";position:absolute;z-index:-1;left:-22px;top:-4px;width:76px;height:76px;border-radius:50%;background:#EC6254}
+.wo .unten{position:absolute;left:80px;right:80px}
+.wo .text{font-size:34px;line-height:1.3;font-weight:400;color:#323232;margin-top:22px;max-width:760px}
+.wo .marke{position:absolute;left:920px;top:1180px;width:68px}
+.wo .pfeil{position:absolute;left:590px;top:1232px;width:100px;height:40px}
+.wo table{width:100%;border-collapse:collapse;margin-top:44px}
+.wo td{height:74px;border-bottom:2px solid #323232;font-size:34px;vertical-align:middle;white-space:nowrap}
+.wo tr:first-child td{border-top:2px solid #323232}
+.wo td.d{width:210px;font-weight:700;color:#323232;font-size:31px}
+.wo td.k{font-weight:700;color:#000;text-transform:uppercase;font-size:37px;max-width:560px;overflow:hidden}
+.wo td.z{text-align:right;font-weight:400;color:#323232}
+.wo .ausverk{display:inline-block;border:3px solid #EC6254;border-radius:22px;padding:2px 16px 1px;color:#EC6254;font-size:29px;
+  font-weight:400;letter-spacing:.03em;transform:rotate(-2deg)}
+.wo .fuss{max-width:none;line-height:normal;position:absolute;left:80px;top:1228px;font-size:30px;font-weight:400;color:#323232}
+.wo.rot{background:#EC6254}
+.wo.rot h2,.wo.rot .label,.wo.rot .klein{color:#fff}
+.wo .hand{font-family:Hand,'Mansalva',cursive;color:#fff;font-size:50px;transform:rotate(-3deg)}
+.wo .klein{line-height:normal;position:absolute;left:80px;top:1228px;font-size:30px;font-weight:400}

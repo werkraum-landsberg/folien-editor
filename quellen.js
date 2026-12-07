@@ -6,7 +6,7 @@
 const Demo = {
   name: "demo",
   async laden() {
-    const r = await fetch("demo/post.json");
+    const r = await fetch(new URLSearchParams(location.search).get("demo") === "woche" ? "demo/woche.json" : "demo/post.json");
     // online liegt kein Demo-Ordner (keine Fotos öffentlich) → Hinweis statt Fehler
     if (!r.ok) throw new Error("Diese Seite öffnet sich über den Button „Folien überarbeiten“ auf einer Trello-Karte.");
     const post = await r.json();

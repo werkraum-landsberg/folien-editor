@@ -62,12 +62,52 @@ const Folien = (() => {
     return "";
   }
 
-  const html = f => `<div class="folie" style="background:${f.typ === "rot" || f.typ === "ende" ? "#EC6254" : "#F9F0E8"}">${inhalt(f)}</div>`;
+
+  /* ---------- Wochenübersicht (JS-Fassung von folie() aus wochenuebersicht/wrll_wochenuebersicht.py) ---------- */
+  const WOCHE = new Set(["titel", "termine", "kurs", "event", "teilen"]);
+  const STEMPEL = '<span class="ausverk">AUSVERKAUFT</span>';
+  function fotoOben(f) {
+    const pos = f.fokus || "50% 50%", z = f.zoom || 1, b = 1 + (f.belichtung || 0);
+    const im = hatFoto(f) ? `<img class="foto" draggable="false" src="${quelle(f)}" style="object-position:${pos};transform:scale(${z});` +
+      `transform-origin:${pos};filter:url(#wr-look) brightness(${b})"/>` : "";
+    return `<div class="oben">${im}</div><div class="bogen"></div>`;
+  }
+  function woche(f) {
+    const t = f.typ, mr = `<img class="marke" src="${VORLAGE.marke_rot}"/>`, mt = `<img class="marke" src="${VORLAGE.marke_ton}"/>`;
+    if (t === "titel") return fotoOben(f) + `<div class="unten" style="top:930px"><h2>${e(f.headline || "Nächste Woche<br>im Werkraum")}</h2></div>` +
+      `<p class="label" style="position:absolute;left:80px;top:1238px">${e(f.label)}</p>${VORLAGE.pfeil}${mr}`;
+    if (t === "termine") {
+      const z = (f.zeilen || []).map(r => `<tr><td class="d">${e(r.datum)}</td><td class="k">${e(r.kurs)}</td><td class="z">${r.ausverkauft ? STEMPEL : e(r.zeit)}</td></tr>`).join("");
+      return `<div class="unten" style="top:84px"><p class="label">${e(f.label)}</p><h2 style="margin-top:34px">${e(f.headline || "Nächste Woche<br>im Werkraum")}</h2>` +
+        `<table>${z}</table></div><p class="fuss">${e(f.fuss || "Buchung über Eventbrite (Link in Bio) oder an der Theke")}</p>${mr}`;
+    }
+    if (t === "kurs") return fotoOben(f) + `<div class="unten" style="top:868px"><p class="label">${e(f.label)}</p>` +
+      `<h2 class="punkt" style="margin-top:22px;font-size:92px">${e(f.headline)}</h2><p class="text">${e(f.text)}</p>` +
+      `${f.ausverkauft ? `<p style="margin-top:26px">${STEMPEL.replace('class="ausverk"', 'class="ausverk" style="font-size:32px"')}</p>` : ""}</div>${mr}`;
+    if (t === "event") return `<div class="unten" style="top:560px">${f.label ? `<p class="label" style="margin-bottom:40px">${e(f.label)}</p>` : ""}` +
+      `<h2>${e(f.headline)}</h2>${f.hand ? `<p class="hand" style="margin-top:34px">${e(f.hand)}</p>` : ""}</div>${f.text ? `<p class="klein">${e(f.text)}</p>` : ""}${mt}`;
+    if (t === "teilen") return `<div style="position:absolute;top:300px;left:0;right:0;text-align:center">${VORLAGE.herz}</div>` +
+      `<div style="position:absolute;left:60px;right:60px;top:600px;text-align:center"><h2 style="font-size:96px">${e(f.headline || "Wen nimmst du mit?")}</h2>` +
+      `<p class="hand" style="margin-top:60px">${e(f.hand || "Teil das mit deinen Töpfer-Besties")}</p></div>` +
+      `<p class="klein">${e(f.klein || "Und speichern nicht vergessen – bis bald im Werkraum!")}</p>${mt}`;
+    return "";
+  }
+
+  const html = f => WOCHE.has(f.typ)
+    ? `<div class="folie wo${f.typ === "event" || f.typ === "teilen" ? " rot" : ""}">${woche(f)}</div>`
+    : `<div class="folie" style="background:${f.typ === "rot" || f.typ === "ende" ? "#EC6254" : "#F9F0E8"}">${inhalt(f)}</div>`;
 
   function einpassen(el) { // wie FIT_JS der Vorlage: zu breite Überschriften verkleinern
     for (const h of el.querySelectorAll("h1")) {
       let s = parseInt(getComputedStyle(h).fontSize);
       while (h.scrollWidth > h.clientWidth + 2 && s > 56) { s -= 4; h.style.fontSize = s + "px"; }
+    }
+    for (const h of el.querySelectorAll(".wo h2")) {
+      let s = parseInt(getComputedStyle(h).fontSize);
+      while (h.scrollWidth > h.clientWidth + 2 && s > 60) { s -= 4; h.style.fontSize = s + "px"; }
+    }
+    for (const k of el.querySelectorAll(".wo td.k")) {
+      let s = 37; while (k.scrollWidth > k.clientWidth + 2 && s > 26) { s -= 1; k.style.fontSize = s + "px"; }
     }
   }
 
@@ -113,5 +153,5 @@ const Folien = (() => {
     return await new Promise(r => c.toBlob(r, "image/png"));
   }
 
-  return { html, einpassen, alsPng, hatFoto };
+  return { html, einpassen, alsPng, hatFoto, WOCHE };
 })();

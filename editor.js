@@ -12,9 +12,25 @@ const LAYOUTS = [
   { typ: "rot", name: "Text auf Rot", felder: ["label", "headline", "text", "text2", "klein"] },
   { typ: "ende", name: "Schluss Rot", felder: ["headline", "text", "klein"] },
 ];
+// Wochenübersicht: eigene Layouts, erscheinen nur, wenn die Karte eine Wochenübersicht ist
+const LAYOUTS_WOCHE = [
+  { typ: "titel", name: "Titel Woche", felder: ["foto", "headline", "label"] },
+  { typ: "termine", name: "Terminliste", felder: ["label", "headline", "zeilen", "fuss"] },
+  { typ: "kurs", name: "Kurs", felder: ["foto", "label", "headline", "text", "ausverkauft"] },
+  { typ: "event", name: "Event Rot", felder: ["label", "headline", "hand", "text"] },
+  { typ: "teilen", name: "Schluss Teilen", felder: ["headline", "hand", "klein"] },
+];
+const istWoche = () => post.folien.some(f => Folien.WOCHE.has(f.typ));
+const layouts = () => istWoche() ? LAYOUTS_WOCHE : LAYOUTS;
 const FELDNAMEN = { label: "Kleine Zeile oben (Label)", headline: "Überschrift", text: "Text", text2: "Zweiter Text",
-  klein: "Kleingedrucktes", hand: "Handschrift-Satz", gruss: "Gruß (Handschrift)", stempel: "Stempel (z. B. WIR SUCHEN DICH)" };
-const LANG = new Set(["text", "text2", "klein", "hand"]);
+  klein: "Kleingedrucktes", hand: "Handschrift-Satz", gruss: "Gruß (Handschrift)", stempel: "Stempel (z. B. WIR SUCHEN DICH)",
+  fuss: "Fußzeile", zeilen: "Termine – eine Zeile pro Termin: Tag | Kurs | Uhrzeit (statt Uhrzeit „ausverkauft“ = roter Stempel)" };
+const LANG = new Set(["text", "text2", "klein", "hand", "zeilen"]);
+const zeilenText = z => (z || []).map(r => [r.datum, r.kurs, r.ausverkauft ? "ausverkauft" : r.zeit].join(" | ")).join("\n");
+const zeilenLesen = s => s.split("\n").filter(l => l.trim()).map(l => {
+  const [datum = "", kurs = "", zeit = ""] = l.split("|").map(x => x.trim());
+  return /^ausverkauft$/i.test(zeit) ? { datum, kurs, zeit: "", ausverkauft: true } : { datum, kurs, zeit };
+});
 const kopie = o => JSON.parse(JSON.stringify(o, (k, v) => k.startsWith("_") ? undefined : v));
 
 function toast(t, ms = 6000) { $("toast").textContent = t; $("toast").style.display = "block"; clearTimeout(toast.t); toast.t = setTimeout(() => $("toast").style.display = "none", ms); }
@@ -30,11 +46,12 @@ async function fotosAufloesen() {
 function zeichneLeiste() {
   $("leiste").innerHTML = post.folien.map((f, i) =>
     `<div class="mini ${i === aktiv ? "aktiv" : ""}" data-i="${i}"><span class="nr">${i + 1}</span><div class="skala">${Folien.html(f)}</div></div>`).join("") +
-    (post.folien.length < 10 ? `<button class="neu" id="neuBtn">+ Folie</button>` : "");
+    (post.folien.length < (istWoche() ? 9 : 10) ? `<button class="neu" id="neuBtn">+ Folie</button>` : "");
   $("leiste").querySelectorAll(".mini").forEach(m => m.onclick = () => { aktiv = +m.dataset.i; alles(); });
   if ($("neuBtn")) $("neuBtn").onclick = () => {
     const vorher = post.folien[aktiv] || {};
-    post.folien.splice(aktiv + 1, 0, { typ: "pur", foto: vorher.foto, drive_id: vorher.drive_id, _src: vorher._src });
+    post.folien.splice(aktiv + 1, 0, istWoche() ? { typ: "kurs", label: "Label", headline: "Kurs", text: "", foto: vorher.foto, drive_id: vorher.drive_id, _src: vorher._src }
+      : { typ: "pur", foto: vorher.foto, drive_id: vorher.drive_id, _src: vorher._src });
     aktiv++; alles();
   };
   $("leiste").querySelectorAll(".skala").forEach(Folien.einpassen);
@@ -47,7 +64,7 @@ function zeichneGross() {
   $("gross").style.width = 1080 * s + "px"; $("gross").style.height = 1350 * s + "px";
   $("grossSkala").style.transform = `scale(${s})`;
   $("grossSkala").innerHTML = Folien.html(f); Folien.einpassen($("grossSkala"));
-  const mitFoto = Folien.hatFoto(f) && ["pur", "foto", "cover", "brief"].includes(f.typ);
+  const mitFoto = Folien.hatFoto(f) && ["pur", "foto", "cover", "brief", "titel", "kurs"].includes(f.typ);
   $("gross").classList.toggle("ziehen", mitFoto);
   $("tipp").textContent = mitFoto ? "Tipp: Foto mit der Maus verschieben, um den Ausschnitt zu ändern." : "";
   if (mitFoto) ziehenAktivieren();
@@ -69,14 +86,16 @@ function ziehenAktivieren() {
 }
 function layoutIcon(t) {
   const ic = { pur: "background:#b7a99a", foto: "background:linear-gradient(#F9F0E8 45%,#b7a99a 45%)",
-    cover: "background:linear-gradient(#b7a99a 55%,#F9F0E8 55%)", brief: "background:linear-gradient(#b7a99a 40%,#F9F0E8 40%)",
+    cover: "background:linear-gradient(#b7a99a 55%,#F9F0E8 55%)", titel: "background:linear-gradient(#b7a99a 60%,#F9F0E8 60%)",
+    kurs: "background:linear-gradient(#b7a99a 60%,#F9F0E8 60%)", termine: "background:repeating-linear-gradient(#F9F0E8 0 5px,#999 5px 6px)",
+    event: "background:#EC6254", teilen: "background:#EC6254", brief: "background:linear-gradient(#b7a99a 40%,#F9F0E8 40%)",
     ton: "background:#F9F0E8;box-shadow:inset 0 0 0 1px #ccc", rot: "background:#EC6254", ende: "background:#EC6254" }[t];
   return `<i class="ic" style="${ic}"></i>`;
 }
 function zeichneSeite() {
-  const f = post.folien[aktiv], L = LAYOUTS.find(l => l.typ === f.typ) || LAYOUTS[0];
+  const f = post.folien[aktiv], L = layouts().find(l => l.typ === f.typ) || layouts()[0];
   let h = `<h2>Layout dieser Folie</h2><div class="layouts">` +
-    LAYOUTS.map(l => `<button data-t="${l.typ}" class="${l.typ === f.typ ? "aktiv" : ""}">${layoutIcon(l.typ)}${l.name}</button>`).join("") + `</div>`;
+    layouts().map(l => `<button data-t="${l.typ}" class="${l.typ === f.typ ? "aktiv" : ""}">${layoutIcon(l.typ)}${l.name}</button>`).join("") + `</div>`;
   if (L.felder.includes("foto")) {
     const mf = Folien.hatFoto(f);
     h += `<h2>Foto</h2><div class="fotowahl">${mf && f._src ? `<img src="${f._src}">` : ""}<button class="knopf" id="fotoBtn">${mf ? "Foto tauschen" : "Foto wählen"}</button>` +
@@ -88,23 +107,30 @@ function zeichneSeite() {
   const textfelder = L.felder.filter(k => FELDNAMEN[k]);
   if (textfelder.length) h += `<h2>Texte</h2>`;
   for (const k of textfelder) {
-    const v = (f[k] || "").replace(/<br\s*\/?>/g, "\n");
+    const v = k === "zeilen" ? zeilenText(f.zeilen) : (f[k] || "").replace(/<br\s*\/?>/g, "\n");
     h += `<label class="feld">${FELDNAMEN[k]}</label>` + (LANG.has(k) ? `<textarea data-k="${k}">${v}</textarea>` : `<input type="text" data-k="${k}" value="${v.replace(/"/g, "&quot;")}">`);
   }
+  if (L.felder.includes("ausverkauft")) h += `<label class="chk"><input type="checkbox" id="ausverk" ${f.ausverkauft ? "checked" : ""}> Ausverkauft (roter Stempel)</label>`;
   if (L.felder.includes("hand_oben")) h += `<label class="chk"><input type="checkbox" id="handOben" ${f.hand_oben ? "checked" : ""}> Handschrift oben statt unten</label>`;
   h += `<h2>Folie</h2><div class="folienknoepfe">` +
     `<button class="knopf klein" id="hoch" ${aktiv === 0 ? "disabled" : ""}>↑ nach vorne</button>` +
     `<button class="knopf klein" id="runter" ${aktiv === post.folien.length - 1 ? "disabled" : ""}>↓ nach hinten</button>` +
-    `<button class="knopf klein" id="kopie" ${post.folien.length >= 10 ? "disabled" : ""}>Duplizieren</button>` +
+    `<button class="knopf klein" id="kopie" ${post.folien.length >= (istWoche() ? 9 : 10) ? "disabled" : ""}>Duplizieren</button>` +
     `<button class="knopf klein" id="loeschen" ${post.folien.length <= 1 ? "disabled" : ""}>Löschen</button></div>`;
   $("seite").innerHTML = h;
   $("seite").querySelectorAll(".layouts button").forEach(b => b.onclick = () => {
     f.typ = b.dataset.t;
-    if (["foto", "cover", "ton", "rot", "ende", "brief"].includes(f.typ) && !f.headline) f.headline = "Überschrift";
+    if (["foto", "cover", "ton", "rot", "ende", "brief", "kurs", "event"].includes(f.typ) && !f.headline) f.headline = "Überschrift";
+    if (["titel", "termine", "kurs"].includes(f.typ) && !f.label) f.label = "Label";
+    if (f.typ === "termine" && !f.zeilen) f.zeilen = [{ datum: "MO 01.01.", kurs: "Kurs", zeit: "18 Uhr" }];
     if (f.typ === "brief" && !f.text) f.text = "Ein paar Sätze vom Team.";
     alles();
   });
-  $("seite").querySelectorAll("[data-k]").forEach(el => el.oninput = () => { f[el.dataset.k] = el.value.replace(/\n/g, "<br>"); zeichneGross(); zeichneLeisteLeise(); });
+  $("seite").querySelectorAll("[data-k]").forEach(el => el.oninput = () => {
+    if (el.dataset.k === "zeilen") f.zeilen = zeilenLesen(el.value); else f[el.dataset.k] = el.value.replace(/\n/g, "<br>");
+    zeichneGross(); zeichneLeisteLeise();
+  });
+  if ($("ausverk")) $("ausverk").onchange = ev => { f.ausverkauft = ev.target.checked; alles(); };
   if ($("fotoBtn")) $("fotoBtn").onclick = galerieOeffnen;
   if ($("fotoWeg")) $("fotoWeg").onclick = () => { delete f.foto; delete f.drive_id; delete f._src; alles(); };
   if ($("zoom")) $("zoom").oninput = ev => { f.zoom = +ev.target.value; $("zoomW").textContent = Math.round(f.zoom * 100) + "%"; zeichneGross(); zeichneLeisteLeise(); };
